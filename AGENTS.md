@@ -18,7 +18,7 @@
 <!-- planning/tools/conventions/sync_agents.py가 planning/docs/conventions/rules에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
 ## 개발 컨벤션
 
-- 저장소 문서, PR 본문, 이슈, 노션, 커밋 설명을 쓸 때 [PAWG `pawg-mode`](../Please-AI-Write-Good/skills/pawg-mode/SKILL.md)를 따릅니다.
+- 저장소 문서, PR 본문, 이슈, 노션, 커밋 설명을 쓸 때 [PAWG `pawg-mode`](../lifemash-pawg/skills/pawg-mode/SKILL.md)를 따릅니다.
 - 규칙의 원본, 근거, 절차는 [LifeMash 개발 컨벤션](../planning/docs/conventions/README.md)에 있고, 리뷰에서는 규칙을 ID로 가리킵니다.
 
 ### [이름 규칙](../planning/docs/conventions/rules/naming.md)
