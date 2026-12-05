@@ -11,5 +11,5 @@
 - 출력 버퍼 없이 내부 Flow를 전환하는 `flatMapLatestUnbuffered`를 제공합니다.
 - 취소와 역압 동작 테스트, GitHub Packages 게시 구성을 추가합니다.
 
-[Unreleased]: https://github.com/LifeMash-hq/lifemash-coroutines/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/LifeMash-hq/lifemash-coroutines/releases/tag/v0.1.0
+[Unreleased]: https://github.com/LifeMash-app/lifemash-coroutines/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/LifeMash-app/lifemash-coroutines/releases/tag/v0.1.0
