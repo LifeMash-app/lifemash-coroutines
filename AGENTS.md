@@ -2,10 +2,8 @@
 
 ## 공통 문서 작성 기준
 
-- 문서, PR, 이슈, 커밋 설명을 작성할 때는 [PAWG 작성 요령](../Please-AI-Write-Good/README.md)을 읽고 따릅니다.
-- PR 본문은 [PR 작성 안내](../Please-AI-Write-Good/pr-body.md)도 함께 따릅니다.
 - 기록 보관 위치와 작업 절차는 각 저장소의 기존 지침을 따릅니다.
-- 별도 worktree에서는 위 문서 경로를 원본 저장소 위치를 기준으로 해석합니다.
+- 별도 worktree에서는 이 파일의 문서 링크를 원본 저장소 위치를 기준으로 해석합니다.
 
 - Kotlin/JVM 코루틴 공통 라이브러리입니다. Android·제품 모델 의존성을 추가하지 않습니다.
 - 공개 API는 동작과 취소·버퍼 경계를 문서화하고 의미 있는 코루틴 테스트로 검증합니다.
@@ -20,7 +18,8 @@
 <!-- planning/tools/conventions/sync_agents.py가 planning/docs/conventions/rules에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
 ## 개발 컨벤션
 
-규칙의 원본, 근거, 절차는 [LifeMash 개발 컨벤션](../planning/docs/conventions/README.md)에 있습니다. 리뷰에서는 규칙을 ID로 가리킵니다.
+- 저장소 문서, PR 본문, 이슈, 노션, 커밋 설명을 쓸 때 [PAWG `pawg-mode`](../Please-AI-Write-Good/skills/pawg-mode/SKILL.md)를 따릅니다.
+- 규칙의 원본, 근거, 절차는 [LifeMash 개발 컨벤션](../planning/docs/conventions/README.md)에 있고, 리뷰에서는 규칙을 ID로 가리킵니다.
 
 ### [이름 규칙](../planning/docs/conventions/rules/naming.md)
 
@@ -57,11 +56,13 @@
 ### [문서 문체](../planning/docs/conventions/rules/writing.md)
 
 - **W-01** 비유, 의인화, 질문형 제목 대신 실제 동작과 값을 씁니다.
-- **W-02** 한 생각은 조건과 이유까지 한 문장에 쓰고, 다른 생각은 문장을 나눕니다.
+- **W-02** 한 생각은 연결 어미로 이어 한 문장에 쓰고, 생각이 바뀌는 곳에서 문장을 나눕니다.
 - **W-03** 결론을 첫 문장에 쓰고 한 사실은 한 곳에만 씁니다.
 - **W-04** 엠대시와 가운뎃점을 쓰지 않습니다.
 - **W-05** 표 칸에는 단어, 숫자, 짧은 구만 넣습니다.
 - **W-06** 목록 항목은 결정을 말하는 굵은 이름 뒤 다음 줄에 설명을 씁니다.
+- **W-07** 저장소 문서와 이슈에는 형광펜을 쓰지 않습니다.
+- **W-08** 한 낱말은 한 개념에만 쓰고, 널리 쓰는 외래어와 코드 이름은 그대로 씁니다.
 
 ### [포맷과 정적 검사](../planning/docs/conventions/rules/static-analysis.md)
 
