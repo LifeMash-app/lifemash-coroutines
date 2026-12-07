@@ -7,10 +7,10 @@
 
 ## 라이브러리 작업 기준
 
-- **Android와 제품 모델 의존성을 더하지 않음**<br>이 저장소는 Kotlin/JVM 코루틴 공통 라이브러리입니다
+- **Android와 제품 모델 의존성을 더하지 않음**<br>이 저장소는 Kotlin Multiplatform(JVM, iOS) 코루틴 공통 라이브러리입니다
 - **공개 API는 동작과 취소, 버퍼 경계를 문서화하고 그 동작을 코루틴 테스트로 검증함**
 - **주석과 문서화 주석은 한국어 합니다체로 씀**
-- **JDK 21에서 `./gradlew check assemble`을 실행함**<br>바이트코드 대상은 JVM 17입니다
+- **JDK 21에서 `./gradlew check assemble`을 실행함**<br>소스는 commonMain에 두고 JVM 전용 API를 쓰지 않으며, 바이트코드 대상은 JVM 17입니다
 - **Kotlin이나 kotlinx.coroutines 버전을 바꾸면 소비 프로젝트 호환성을 검증함**
 - **새 API는 여러 프로젝트에서 실제로 쓰는 근거가 있을 때 더함**<br>기본 연산자를 무조건 대체하지 않습니다
 - **자격을 소스, 문서, 로그에 기록하지 않음**
