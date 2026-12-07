@@ -36,17 +36,17 @@ publishing {
         pom {
             name.set("LifeMash Coroutines")
             description.set("LifeMash의 Kotlin Coroutines 및 Flow 공통 확장입니다.")
-            url.set("https://github.com/LifeMash-hq/lifemash-coroutines")
+            url.set("https://github.com/LifeMash-app/lifemash-coroutines")
             scm {
-                url.set("https://github.com/LifeMash-hq/lifemash-coroutines")
-                connection.set("scm:git:https://github.com/LifeMash-hq/lifemash-coroutines.git")
+                url.set("https://github.com/LifeMash-app/lifemash-coroutines")
+                connection.set("scm:git:https://github.com/LifeMash-app/lifemash-coroutines.git")
             }
         }
     }
     repositories {
         maven {
             name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/lifemash-hq/lifemash-coroutines")
+            url = uri("https://maven.pkg.github.com/LifeMash-app/lifemash-coroutines")
             credentials {
                 username = providers.environmentVariable("GITHUB_ACTOR").orNull
                 password = providers.environmentVariable("GITHUB_TOKEN").orNull

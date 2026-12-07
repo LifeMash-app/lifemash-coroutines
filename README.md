@@ -43,7 +43,7 @@ Gradle 저장소 설정에 다음을 추가합니다.
 ```kotlin
 maven {
     name = "LifeMashPackages"
-    url = uri("https://maven.pkg.github.com/lifemash-hq/lifemash-coroutines")
+    url = uri("https://maven.pkg.github.com/LifeMash-app/lifemash-coroutines")
     credentials {
         username = providers.gradleProperty("lifemashPackagesUser")
             .orElse(providers.environmentVariable("LIFEMASH_PACKAGES_USER")).orNull
