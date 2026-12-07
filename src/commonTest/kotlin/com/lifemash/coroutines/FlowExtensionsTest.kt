@@ -1,6 +1,5 @@
 package com.lifemash.coroutines
 
-import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -12,11 +11,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.test.fail
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FlowExtensionsTest {
@@ -134,13 +133,13 @@ class FlowExtensionsTest {
 
     @Test
     fun innerFailureReachesCollector() = runTest {
-        val failure = IOException("실패 전파 검증")
+        val failure = IllegalStateException("실패 전파 검증")
         try {
             flowOf(Unit).flatMapLatestUnbuffered {
                 flow<Int> { throw failure }
             }.collect()
             fail("내부 Flow의 예외가 전달되어야 합니다.")
-        } catch (actual: IOException) {
+        } catch (actual: IllegalStateException) {
             assertEquals(failure.message, actual.message)
         }
     }
