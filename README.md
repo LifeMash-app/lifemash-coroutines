@@ -1,14 +1,25 @@
 # LifeMash Coroutines
 
-**Android, 서버(JVM), iOS에서 사용하는 Kotlin Multiplatform 코루틴 확장 라이브러리로, 지금은 출력 버퍼 없이 구독을 전환하는 `flatMapLatestUnbuffered` 하나를 제공합니다.** 제품 모델과 Android API에는 의존하지 않습니다.
+**Android, 서버(JVM), iOS에서 사용하는 Kotlin Multiplatform 코루틴 동시성 및 Flow 확장 라이브러리입니다.** 외부 런타임 의존성은 `kotlinx-coroutines-core`뿐이며, 제품 모델과 Android API에는 의존하지 않습니다.
+
+## 제공 API
+
+| API | 역할 | 주요 경계 |
+| --- | --- | --- |
+| `Flow.flatMapLatestUnbuffered` | 출력 버퍼 없는 최신 구독 전환 | `Channel.RENDEZVOUS` 역압 |
+| `KeyedSingleFlight` | 키별 동시 요청 단일 실행 합류 | 마지막 대기자 취소 시 작업 취소 |
+| `SingleFlight` | 키 없는 동시 요청 단일 실행 합류 | `KeyedSingleFlight` 위임 |
+| `SerialRunner` | 도착 순서대로 직렬 실행하는 명령 루프 | 호출자 스코프에서 `run()` 수명 제어 |
+| `Flow.retryWithBackoff` | 지수 백오프 기반 업스트림 재수집 | `CancellationException` 재시도 제외 |
+| `tickerFlow` | 주기적으로 `Unit`을 방출하는 콜드 Flow | 수집 종료와 함께 타이머 중단 |
+
+## 사용
+
+### `flatMapLatestUnbuffered`
 
 ![상위 값이 바뀔 때 flatMapLatestUnbuffered의 내부 구독과 소비자](docs/images/readme-flatmaplatest-unbuffered.png)
 
 그림의 가로축은 시간입니다. 상위 값이 A에서 B로 바뀌면 내부 Flow A의 구독을 취소하고, 소비자가 아직 받지 않은 A2는 전달하지 않습니다. 소비자가 처리 중인 A1은 취소하지 않으며, B1은 소비자가 A1 처리를 마칠 때까지 기다렸다가 전달됩니다.
-
-## 사용
-
-계정처럼 상위 값이 바뀌면 이전 구독을 버리고 출력 결과를 쌓아 둘 필요가 없는 구독 전환에 사용합니다.
 
 ```kotlin
 import com.lifemash.coroutines.flatMapLatestUnbuffered
@@ -26,14 +37,93 @@ val calendar = accountFlow.flatMapLatestUnbuffered { account ->
 - **같은 내부 Flow의 값을 버리지 않음**<br>`conflate()`는 같은 내부 Flow의 중간 값을 버리지만 이 함수는 버리지 않습니다
 - **뒤에 붙인 연산자가 출력 전달 동작을 바꿀 수 있음**<br>`buffer`, `conflate` 등이 해당합니다
 
-모든 `flatMapLatest`를 대체하거나 계정 격리를 보장하는 API는 아닙니다.
+### `KeyedSingleFlight`와 `SingleFlight`
+
+동시 토큰 갱신이나 공유 새로고침처럼 진행 중인 같은 작업의 결과로 합류해야 할 때 사용합니다.
+
+```kotlin
+import com.lifemash.coroutines.KeyedSingleFlight
+import com.lifemash.coroutines.SingleFlight
+
+val tokenRefresh = SingleFlight<String>()
+val accessToken = tokenRefresh.joinOrRun { api.refreshToken() }
+
+val userSync = KeyedSingleFlight<String, UserProfile>()
+val profile = userSync.joinOrRun(userId) { api.fetchProfile(userId) }
+```
+
+- **같은 키의 동시 호출은 진행 중인 실행 하나를 공유함**<br>서로 다른 키는 기다리지 않고 동시에 실행됩니다
+- **호출자의 `ContinuationInterceptor`를 작업 코루틴에 유지함**<br>`runTest` 가상 시간 스케줄러에서 `delay`와 `withTimeout`이 그대로 동작합니다
+- **대기자 수를 추적해 취소 범위를 분리함**<br>일부 대기자만 취소되면 공유 실행은 계속되고, 마지막 대기자까지 취소되면 공유 실행도 취소됩니다
+- **예외와 내부 `TimeoutCancellationException` 실패 시 슬롯을 비움**<br>실패는 대기 중인 모든 호출자에게 전달되며, 다음 호출은 새 실행을 시작합니다
+
+### `SerialRunner`
+
+알림 예약과 해제처럼 도착 순서대로 빠짐없이 직렬 처리해야 하는 명령 흐름에 사용합니다. 생성자로 `CoroutineScope`를 받지 않고, 호출자가 `run()`을 실행하는 스코프가 수명을 정합니다.
+
+```kotlin
+import com.lifemash.coroutines.SerialRunner
+
+val runner = SerialRunner<ReminderCommand, Unit>()
+
+// 상위 수명 경계에서 실행합니다.
+val job = scope.launch {
+    runner.run(onDroppedError = { logger.warn(it) }) { command ->
+        applyCommand(command)
+    }
+}
+
+// 결과를 기다릴 때는 submit, 동기 진입점에서는 trySend를 씁니다.
+runner.submit(ReminderCommand.Sync)
+runner.trySend(ReminderCommand.Refresh)
+```
+
+- **명령을 FIFO 순서로 겹치지 않고 하나씩 처리함**<br>단일 `Channel` 루프로 순서를 고정합니다
+- **개별 명령 예외는 해당 호출에만 전달하고 루프를 유지함**<br>`submit` 예외는 호출자에게 전달하고, `trySend` 예외는 `onDroppedError`로 넘깁니다
+- **`run()`이 취소되면 채널을 닫고 남은 `submit` 대기자를 모두 취소함**<br>종료 뒤 `trySend`는 `false`를 반환합니다
+
+### `retryWithBackoff`
+
+일시적인 오류로 실패한 콜드 Flow를 지수 백오프 간격으로 다시 수집할 때 사용합니다.
+
+```kotlin
+import com.lifemash.coroutines.retryWithBackoff
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+val data = sourceFlow.retryWithBackoff(
+    maxAttempts = 3,
+    initialDelay = 200.milliseconds,
+    maxDelay = 2.seconds,
+    factor = 2.0,
+    shouldRetry = { it is TransientException },
+)
+```
+
+- **지연 시간은 `initialDelay * factor^attempt`를 `maxDelay` 이하로 제한해 계산함**
+- **`CancellationException`은 재시도하지 않고 즉시 전파함**
+- **잘못된 인자 범위는 호출 시점에 `IllegalArgumentException`으로 거부함**
+
+### `tickerFlow`
+
+주기적 갱신이나 폴링처럼 일정 간격으로 신호가 필요한 콜드 Flow에 사용합니다.
+
+```kotlin
+import com.lifemash.coroutines.tickerFlow
+import kotlin.time.Duration.Companion.seconds
+
+val heartbeat = tickerFlow(interval = 30.seconds, initialDelay = 5.seconds)
+```
+
+- **`initialDelay` 이후 첫 `Unit`을 방출하고 매 `interval`마다 반복 방출함**
+- **콜드 Flow이므로 수집자가 취소하거나 종료하면 타이머도 즉시 멈춤**
 
 ## 의존성
 
 GitHub Packages에서 받으며, 읽기 자격은 저장소 파일에 적지 않습니다.
 
 ```kotlin
-implementation("com.lifemash:lifemash-coroutines:0.2.0")
+implementation("com.lifemash:lifemash-coroutines:0.3.0")
 ```
 
 KMP 모듈은 commonMain에 같은 좌표를 추가하면 jvm, iosArm64, iosSimulatorArm64 변형을 자동으로 고릅니다. JVM 전용 프로젝트도 같은 좌표를 그대로 씁니다.
@@ -71,19 +161,17 @@ JDK 21에서 `./gradlew check assemble`을 실행합니다. 대상은 jvm, iosAr
 
 지금 Android 프로젝트와 같은 기준이며, iOS 외의 Kotlin/Native 대상, Kotlin/JS와 더 낮은 Kotlin 컴파일러 호환성은 검증 범위가 아닙니다.
 
-테스트는 느린 소비자의 역압, 상위 값이 바뀔 때 대기 중인 방출 취소, 소비자 취소의 전파, 내부 예외 전달을 확인합니다. 실행 코루틴의 취소 협조 규칙은 kotlinx.coroutines를 따릅니다.
-
 ## 릴리스
 
-버전 태그를 게시하면 Publish workflow가 GitHub Packages에 올리며, 이미 게시한 버전은 덮어쓰지 않습니다.
+버전 태그를 게시하면 Publish workflow가 macOS에서 iOS 시뮬레이터 테스트를 먼저 통과한 뒤 GitHub Packages에 올리며, 이미 게시한 버전은 덮어쓰지 않습니다.
 
 1. `gradle.properties`의 버전과 [변경 기록](CHANGELOG.md)을 갱신합니다
-2. `./gradlew check assemble publishToMavenLocal`로 검증합니다
-3. main에 반영한 커밋에 `v0.2.0`처럼 프로젝트 버전과 같은 태그를 게시합니다
-4. Publish workflow가 검증을 다시 실행한 뒤 같은 저장소의 `GITHUB_TOKEN`으로 루트, jvm, iosArm64, iosSimulatorArm64 변형을 모두 GitHub Packages에 게시합니다
+2. `./gradlew clean check assemble publishToMavenLocal`로 검증합니다
+3. main에 반영한 커밋에 `v0.3.0`처럼 프로젝트 버전과 같은 태그를 게시합니다
+4. Publish workflow가 `verify-ios`와 JVM 검증을 실행한 뒤 같은 저장소의 `GITHUB_TOKEN`으로 루트, jvm, iosArm64, iosSimulatorArm64 변형을 모두 GitHub Packages에 게시합니다
 5. 배포 버전을 실제 소비 프로젝트에서 내려받아 빌드합니다
 
-문제가 있으면 소비 프로젝트의 의존성을 이전에 검증한 버전으로 되돌리고 수정 버전을 발행합니다. 최초 버전에 문제가 있으면 도입 전 구현으로 되돌립니다.
+문제가 있으면 소비 프로젝트의 의존성을 이전에 검증한 버전으로 되돌리고 수정 버전을 발행합니다.
 
 ## 참고
 

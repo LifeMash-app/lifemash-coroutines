@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### 추가
+
+- 같은 키 또는 단일 단위로 들어오는 동시 요청을 하나의 진행 중 실행으로 합류하는 `KeyedSingleFlight`와 `SingleFlight`를 추가합니다.
+- `CoroutineScope` 생성자 주입 없이 명령을 도착 순서대로 직렬 처리하는 `SerialRunner`를 추가합니다.
+- `retryWhen` 기반 지수 백오프 재시도 연산자 `retryWithBackoff`를 추가합니다.
+- 지정한 초기 지연과 간격으로 `Unit`을 방출하는 콜드 Flow `tickerFlow`를 추가합니다.
+- Publish 워크플로에 `macos-latest` 기반 `verify-ios` 검증 단계를 추가해 iOS 시뮬레이터 테스트 통과 뒤에만 게시합니다.
+
+### 변경
+
+- `kotlinx-coroutines-core`와 `kotlinx-coroutines-test` 버전을 `1.10.2`로 올립니다.
+- `withSourcesJar()`를 최상위 `kotlin` 블록으로 옮겨 모든 대상 변형에 소스 JAR를 함께 게시합니다.
+- `flatMapLatestUnbuffered`의 내부 버퍼 지정을 `Channel.RENDEZVOUS`로 명시하고 경계 테스트를 확장합니다.
+
+### 수정
+
+- README의 GitHub Packages 저장소 필터 예시를 KMP 대상 변형 좌표까지 포함하도록 `includeModuleByRegex`로 고칩니다.
+
 ## [0.2.0] - 2026-12-07
 
 ### 변경
@@ -19,6 +39,7 @@
 - 출력 버퍼 없이 내부 Flow를 전환하는 `flatMapLatestUnbuffered`를 제공합니다.
 - 취소와 역압 동작 테스트, GitHub Packages 게시 구성을 추가합니다.
 
-[Unreleased]: https://github.com/LifeMash-app/lifemash-coroutines/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/LifeMash-app/lifemash-coroutines/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/LifeMash-app/lifemash-coroutines/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LifeMash-app/lifemash-coroutines/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LifeMash-app/lifemash-coroutines/releases/tag/v0.1.0
