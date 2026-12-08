@@ -14,6 +14,11 @@ kotlin {
     // 모든 대상 변형에 소스 JAR를 함께 게시합니다.
     withSourcesJar()
 
+    compilerOptions {
+        // 내부 KMP 락(InternalLock)의 expect/actual 클래스를 사용합니다.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     jvm {
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
     }
