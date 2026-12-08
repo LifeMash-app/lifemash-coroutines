@@ -79,6 +79,10 @@ fun locationUpdates(client: LocationClient): Flow<Location> {
 
 검색어, 필터, 선택 항목처럼 입력이 계속 바뀌는 흐름에서는 이전 작업을 멈추는 것뿐 아니라, 이전 작업의 정리가 끝난 뒤에 새 작업을 시작해야 상태와 자원이 충돌하지 않습니다.
 
+![수동 Job 취소와 collectLatest의 취소 및 정리 완료 순서 비교](images/effective-coroutines-cancellation.png)
+
+가로축은 시간입니다. 위쪽의 수동 `Job` 취소는 이전 작업의 정리를 기다리지 않고 새 작업을 시작해 상태 덮어쓰기가 생기지만, 아래쪽의 `collectLatest`와 `flatMapLatest`는 이전 작업의 취소와 정리가 끝난 뒤에 새 작업을 시작합니다.
+
 - **새 입력이 오면 이전 작업을 취소하고 새로 시작하는 흐름은 `flatMapLatest`나 `collectLatest`로 표현함**<br>연산자 내부에서 이전 작업의 취소와 정리 완료 뒤에 새 작업을 시작하는 순서를 보장합니다.
 
 ```kotlin
