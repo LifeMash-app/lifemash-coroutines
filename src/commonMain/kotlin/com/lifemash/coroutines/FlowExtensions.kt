@@ -1,6 +1,7 @@
 package com.lifemash.coroutines
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flatMapLatest
@@ -19,4 +20,4 @@ import kotlinx.coroutines.flow.flatMapLatest
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun <T, R> Flow<T>.flatMapLatestUnbuffered(
     transform: suspend (T) -> Flow<R>,
-): Flow<R> = flatMapLatest(transform).buffer(0)
+): Flow<R> = flatMapLatest(transform).buffer(Channel.RENDEZVOUS)

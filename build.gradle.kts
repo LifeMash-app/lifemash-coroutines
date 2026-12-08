@@ -11,22 +11,22 @@ repositories { mavenCentral() }
 kotlin {
     jvmToolchain(21)
     explicitApi()
+    // 모든 대상 변형에 소스 JAR를 함께 게시합니다.
+    withSourcesJar()
 
     jvm {
         compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
-        // 소스 JAR를 JVM 변형에 함께 게시합니다.
-        withSourcesJar()
     }
     iosArm64()
     iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
-            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.1")
+            api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
-            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
     }
 }

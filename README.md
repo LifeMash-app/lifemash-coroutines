@@ -18,7 +18,7 @@ val calendar = accountFlow.flatMapLatestUnbuffered { account ->
 }
 ```
 
-구현은 `flatMapLatest(transform).buffer(0)`입니다.
+구현은 `flatMapLatest(transform).buffer(Channel.RENDEZVOUS)`입니다.
 
 - **상위 값이 바뀌면 이전 내부 구독을 취소하고 새 구독으로 전환함**
 - **출력 버퍼가 0이라 소비자가 다음 값을 받을 때까지 emit이 일시 중단됨**
@@ -51,7 +51,7 @@ maven {
             .orElse(providers.environmentVariable("LIFEMASH_PACKAGES_TOKEN")).orNull
     }
     content {
-        includeModule("com.lifemash", "lifemash-coroutines")
+        includeModuleByRegex("com\\.lifemash", "lifemash-coroutines(-.+)?")
     }
 }
 ```
@@ -67,7 +67,7 @@ JDK 21에서 `./gradlew check assemble`을 실행합니다. 대상은 jvm, iosAr
 | 빌드 JDK | 21 |
 | JVM 바이트코드 대상 | 17 |
 | Kotlin | 2.3.0 |
-| kotlinx.coroutines | 1.10.1 |
+| kotlinx.coroutines | 1.10.2 |
 
 지금 Android 프로젝트와 같은 기준이며, iOS 외의 Kotlin/Native 대상, Kotlin/JS와 더 낮은 Kotlin 컴파일러 호환성은 검증 범위가 아닙니다.
 
