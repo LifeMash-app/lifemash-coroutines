@@ -4,6 +4,17 @@
 
 ## [Unreleased]
 
+### 변경
+
+- `KeyedSingleFlight`와 `SingleFlight`를 내부 `SupervisorJob` 없이 호출자 코루틴에서 직접 실행하는 구조적 리더 승계 방식으로 재설계해, 고아 코루틴과 정리 중첩과 컨텍스트 유실을 제거합니다.
+- `SerialRunner`가 중복 `run()` 호출과 종료 후 재호출을 `IllegalStateException`으로 거부하고, `handler`의 치명적 `Error`를 삼키지 않고 전파하도록 강화합니다.
+- `retryWithBackoff`가 치명적 `Error`를 재시도에서 무조건 제외하고, 수집자 활성 상태에서 업스트림 `TimeoutCancellationException`은 `shouldRetry`로 선택 재시도할 수 있게 개선합니다.
+- `tickerFlow` KDoc에 고정 지연(fixed-delay) 동작을 명시합니다.
+
+### 수정
+
+- iOS `InternalLock`을 `NSLock`에서 `NSRecursiveLock`으로 바꿔 JVM `synchronized`와 재진입 의미론을 통일합니다.
+
 ## [0.3.0] - 2026-12-09
 
 ### 추가

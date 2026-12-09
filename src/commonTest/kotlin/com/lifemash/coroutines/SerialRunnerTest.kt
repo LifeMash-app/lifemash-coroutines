@@ -318,4 +318,64 @@ class SerialRunnerTest {
         assertFalse(secondDoneAt100)
         assertEquals(200L, secondTime)
     }
+
+    @Test
+    fun `run이 실행 중이거나 종료된 뒤 다시 호출하면 IllegalStateException을 던진다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+
+        // 실행
+        val loop = launch { runner.run { it } }
+        runCurrent()
+        val duplicateError = assertFailsWith<IllegalStateException> {
+            runner.run { it }
+        }
+        loop.cancelAndJoin()
+        val restartError = assertFailsWith<IllegalStateException> {
+            runner.run { it }
+        }
+
+        // 검증
+        assertTrue(duplicateError.message?.contains("동시에") == true)
+        assertTrue(restartError.message?.contains("종료") == true)
+    }
+
+    @Test
+    fun `handler에서 치명적 Error가 발생하면 삼키지 않고 대기 명령을 취소한 뒤 전파한다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+        var droppedCalled = false
+        var queuedCancelled = false
+        var caughtError: AssertionError? = null
+
+        // 실행
+        val loop = launch {
+            try {
+                runner.run(onDroppedError = { droppedCalled = true }) { command ->
+                    if (command == "fatal") throw AssertionError("치명 오류")
+                    "ok:$command"
+                }
+            } catch (error: AssertionError) {
+                caughtError = error
+            }
+        }
+        runner.trySend("fatal")
+        val queued = launch {
+            try {
+                runner.submit("after-fatal")
+            } catch (cancelled: CancellationException) {
+                queuedCancelled = true
+                throw cancelled
+            }
+        }
+        runCurrent()
+        loop.join()
+        queued.join()
+
+        // 검증
+        assertEquals("치명 오류", caughtError?.message)
+        assertFalse(droppedCalled)
+        assertTrue(queuedCancelled)
+        assertFalse(runner.trySend("closed"))
+    }
 }

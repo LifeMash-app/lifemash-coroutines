@@ -7,11 +7,11 @@
 | API | 역할 | 주요 경계 |
 | --- | --- | --- |
 | `Flow.flatMapLatestUnbuffered` | 출력 버퍼 없는 최신 구독 전환 | `Channel.RENDEZVOUS` 역압 |
-| `KeyedSingleFlight` | 키별 동시 요청 단일 실행 합류 | 마지막 대기자 취소 시 작업 취소 |
+| `KeyedSingleFlight` | 키별 동시 요청 단일 실행 합류 | 호출자 코루틴에서 실행, 리더 취소 시 정리 후 대기자 승계 |
 | `SingleFlight` | 키 없는 동시 요청 단일 실행 합류 | `KeyedSingleFlight` 위임 |
-| `SerialRunner` | 도착 순서대로 직렬 실행하는 명령 루프 | 호출자 스코프에서 `run()` 수명 제어 |
-| `Flow.retryWithBackoff` | 지수 백오프 기반 업스트림 재수집 | `CancellationException` 재시도 제외 |
-| `tickerFlow` | 주기적으로 `Unit`을 방출하는 콜드 Flow | 수집 종료와 함께 타이머 중단 |
+| `SerialRunner` | 도착 순서대로 직렬 실행하는 명령 루프 | 호출자 스코프에서 단일 `run()` 수명 제어, `Error` 전파 |
+| `Flow.retryWithBackoff` | 지수 백오프 기반 업스트림 재수집 | 수집 취소와 `Error` 비재시도, 타임아웃은 선택 허용 |
+| `tickerFlow` | 고정 지연으로 `Unit`을 방출하는 콜드 Flow | 처리 완료 후 `interval` 대기, 수집 종료 시 중단 |
 
 ## 사용
 
@@ -53,9 +53,9 @@ val profile = userSync.joinOrRun(userId) { api.fetchProfile(userId) }
 ```
 
 - **같은 키의 동시 호출은 진행 중인 실행 하나를 공유함**<br>서로 다른 키는 기다리지 않고 동시에 실행됩니다
-- **호출자의 `ContinuationInterceptor`를 작업 코루틴에 유지함**<br>`runTest` 가상 시간 스케줄러에서 `delay`와 `withTimeout`이 그대로 동작합니다
-- **대기자 수를 추적해 취소 범위를 분리함**<br>일부 대기자만 취소되면 공유 실행은 계속되고, 마지막 대기자까지 취소되면 공유 실행도 취소됩니다
-- **예외와 내부 `TimeoutCancellationException` 실패 시 슬롯을 비움**<br>실패는 대기 중인 모든 호출자에게 전달되며, 다음 호출은 새 실행을 시작합니다
+- **내부 `CoroutineScope`나 `SupervisorJob` 없이 리더 코루틴에서 직접 실행함**<br>호출자의 `CoroutineContext`와 구조적 동시성이 그대로 유지되며 고아 코루틴이 남지 않습니다
+- **취소와 승계 경계를 정리 완료 순서로 보장함**<br>대기자만 취소되면 리더의 실행은 계속되고, 리더가 취소되면 리더의 `finally` 정리가 끝난 뒤 남은 대기자가 새 리더로 겹침 없이 이어받습니다. 리더 취소와 무관하게 단일 요청을 유지해야 하는 장기 세션 작업은 별도의 수명 소유 경계를 씁니다
+- **예외와 내부 `TimeoutCancellationException` 실패 시 슬롯을 비움**<br>리더가 살아 있는 상태에서 발생한 실패는 대기 중인 모든 호출자에게 전달되며, 다음 호출은 새 실행을 시작합니다
 
 ### `SerialRunner`
 
@@ -78,8 +78,8 @@ runner.submit(ReminderCommand.Sync)
 runner.trySend(ReminderCommand.Refresh)
 ```
 
-- **명령을 FIFO 순서로 겹치지 않고 하나씩 처리함**<br>단일 `Channel` 루프로 순서를 고정합니다
-- **개별 명령 예외는 해당 호출에만 전달하고 루프를 유지함**<br>`submit` 예외는 호출자에게 전달하고, `trySend` 예외는 `onDroppedError`로 넘깁니다
+- **명령을 FIFO 순서로 겹치지 않고 하나씩 처리함**<br>단일 `Channel` 루프로 순서를 고정하며, `run()`을 중복 호출하거나 종료 후 다시 호출하면 `IllegalStateException`을 던집니다
+- **일반 `Exception`만 격리하고 치명적 `Error`는 전파함**<br>`submit`의 `Exception`은 호출자에게 전달하고 `trySend`의 `Exception`은 `onDroppedError`로 넘기며, `Error`는 루프를 종료하고 대기 명령을 취소한 뒤 전파합니다
 - **`run()`이 취소되면 채널을 닫고 남은 `submit` 대기자를 모두 취소함**<br>종료 뒤 `trySend`는 `false`를 반환합니다
 
 ### `retryWithBackoff`
@@ -101,7 +101,7 @@ val data = sourceFlow.retryWithBackoff(
 ```
 
 - **지연 시간은 `initialDelay * factor^attempt`를 `maxDelay` 이하로 제한해 계산함**
-- **`CancellationException`은 재시도하지 않고 즉시 전파함**
+- **수집 코루틴 취소와 치명적 `Error`는 재시도하지 않고 즉시 전파함**<br>기본 `shouldRetry`는 `CancellationException`을 제외한 `Exception`만 재시도하며, 업스트림 내부 `TimeoutCancellationException`은 `shouldRetry`에서 명시적으로 허용할 때만 재시도합니다
 - **잘못된 인자 범위는 호출 시점에 `IllegalArgumentException`으로 거부함**
 
 ### `tickerFlow`
@@ -115,7 +115,7 @@ import kotlin.time.Duration.Companion.seconds
 val heartbeat = tickerFlow(interval = 30.seconds, initialDelay = 5.seconds)
 ```
 
-- **`initialDelay` 이후 첫 `Unit`을 방출하고 매 `interval`마다 반복 방출함**
+- **`initialDelay` 이후 첫 `Unit`을 방출하고 이전 처리 완료 뒤 `interval`마다 반복 방출함**<br>고정 지연(fixed-delay) 방식으로 동작합니다
 - **콜드 Flow이므로 수집자가 취소하거나 종료하면 타이머도 즉시 멈춤**
 
 ## 의존성

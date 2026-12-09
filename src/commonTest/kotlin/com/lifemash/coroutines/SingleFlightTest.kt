@@ -2,18 +2,22 @@ package com.lifemash.coroutines
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -128,94 +132,149 @@ class SingleFlightTest {
     }
 
     @Test
-    fun `대기자 하나가 취소되어도 남은 대기자는 공유 실행 결과를 받는다`() = runTest {
+    fun `대기자만 취소되면 리더의 실행은 중단되지 않고 정상 완료된다`() = runTest {
         // 준비
         val singleFlight = KeyedSingleFlight<String, String>()
-        val workerStarted = CompletableDeferred<Unit>()
-        val releaseWorker = CompletableDeferred<Unit>()
-        var workerCancelled = false
-
-        // 실행
-        val first = launch {
-            singleFlight.joinOrRun("refresh") {
-                try {
-                    workerStarted.complete(Unit)
-                    releaseWorker.await()
-                    "fresh"
-                } catch (cancelled: CancellationException) {
-                    workerCancelled = true
-                    throw cancelled
-                }
-            }
-        }
-        runCurrent()
-        workerStarted.await()
-
-        val second = async {
-            singleFlight.joinOrRun("refresh") {
-                "unexpected"
-            }
-        }
-        runCurrent()
-
-        first.cancelAndJoin()
-        runCurrent()
-        val cancelledAfterFirstLeft = workerCancelled
-        releaseWorker.complete(Unit)
-        val secondResult = second.await()
-
-        // 검증
-        assertFalse(cancelledAfterFirstLeft)
-        assertEquals("fresh", secondResult)
-    }
-
-    @Test
-    fun `마지막 대기자까지 모두 취소되면 공유 실행을 취소하고 다음 호출은 새로 시작한다`() = runTest {
-        // 준비
-        val singleFlight = KeyedSingleFlight<String, String>()
-        val workerStarted = CompletableDeferred<Unit>()
-        val workerCancelled = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
         var executions = 0
 
         // 실행
-        val first = launch {
+        val leader = async {
             singleFlight.joinOrRun("refresh") {
                 executions += 1
+                started.complete(Unit)
+                release.await()
+                "leader-ok"
+            }
+        }
+        runCurrent()
+        started.await()
+
+        val follower = launch {
+            singleFlight.joinOrRun("refresh") {
+                executions += 1
+                "follower-unused"
+            }
+        }
+        runCurrent()
+        follower.cancelAndJoin()
+
+        release.complete(Unit)
+        val leaderResult = leader.await()
+
+        // 검증
+        assertEquals(1, executions)
+        assertEquals("leader-ok", leaderResult)
+    }
+
+    @Test
+    fun `리더가 취소되면 리더의 정리가 끝난 뒤 대기자가 새 리더로 겹침 없이 이어받는다`() = runTest {
+        // 준비
+        val singleFlight = KeyedSingleFlight<String, String>()
+        val leaderStarted = CompletableDeferred<Unit>()
+        var activeExecutions = 0
+        var overlapped = false
+        var leaderCleanupDone = false
+        var executions = 0
+
+        // 실행
+        val leader = launch {
+            singleFlight.joinOrRun("refresh") {
+                executions += 1
+                activeExecutions += 1
+                leaderStarted.complete(Unit)
                 try {
-                    workerStarted.complete(Unit)
                     awaitCancellation()
                 } finally {
-                    workerCancelled.complete(Unit)
+                    withContext(NonCancellable) {
+                        delay(50.milliseconds)
+                        activeExecutions -= 1
+                        leaderCleanupDone = true
+                    }
                 }
             }
         }
-        val second = launch {
+        runCurrent()
+        leaderStarted.await()
+
+        val follower = async {
             singleFlight.joinOrRun("refresh") {
                 executions += 1
-                awaitCancellation()
+                if (activeExecutions > 0 || !leaderCleanupDone) {
+                    overlapped = true
+                }
+                "from-follower"
             }
         }
         runCurrent()
-        workerStarted.await()
+
+        leader.cancelAndJoin()
+        val followerResult = follower.await()
+
+        // 검증
+        assertTrue(leaderCleanupDone)
+        assertFalse(overlapped)
+        assertEquals(2, executions)
+        assertEquals("from-follower", followerResult)
+    }
+
+    @Test
+    fun `단독 호출자가 취소되면 정리가 완료된 뒤 반환되고 다음 호출은 겹침 없이 새로 시작한다`() = runTest {
+        // 준비
+        val singleFlight = KeyedSingleFlight<String, String>()
+        val started = CompletableDeferred<Unit>()
+        var activeExecutions = 0
+        var overlapped = false
+        var cleanupDone = false
+
+        // 실행
+        val first = launch {
+            singleFlight.joinOrRun("refresh") {
+                activeExecutions += 1
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) {
+                        delay(50.milliseconds)
+                        activeExecutions -= 1
+                        cleanupDone = true
+                    }
+                }
+            }
+        }
+        runCurrent()
+        started.await()
 
         first.cancelAndJoin()
-        runCurrent()
-        val cancelledWhileOneRemains = workerCancelled.isCompleted
-
-        second.cancelAndJoin()
-        runCurrent()
-        val cancelledAfterAllLeft = workerCancelled.isCompleted
+        val cleanupFinishedBeforeReturn = cleanupDone
 
         val nextResult = singleFlight.joinOrRun("refresh") {
-            executions += 1
+            if (activeExecutions > 0) overlapped = true
             "restarted"
         }
 
         // 검증
-        assertFalse(cancelledWhileOneRemains)
-        assertTrue(cancelledAfterAllLeft)
-        assertEquals(2, executions)
+        assertTrue(cleanupFinishedBeforeReturn)
+        assertFalse(overlapped)
         assertEquals("restarted", nextResult)
+    }
+
+    @Test
+    fun `호출자의 CoroutineName 컨텍스트가 블록 실행 내부까지 그대로 전파된다`() = runTest {
+        // 준비
+        val singleFlight = KeyedSingleFlight<String, String>()
+
+        // 실행
+        val observedName = withContext(CoroutineName("calendar-sync")) {
+            singleFlight.joinOrRun("k") {
+                currentCoroutineContext()[CoroutineName]?.name ?: "missing"
+            }
+        }
+
+        // 검증
+        assertEquals("calendar-sync", observedName)
     }
 
     @Test
@@ -261,7 +320,7 @@ class SingleFlightTest {
     }
 
     @Test
-    fun `블록 내부 withTimeout 실패가 대기자에게 전달되고 슬롯을 비워 다음 호출을 막지 않는다`() = runTest {
+    fun `블록 내부 withTimeout 실패는 대기자에게 재시도 없이 전달되고 슬롯을 비운다`() = runTest {
         // 준비
         val singleFlight = KeyedSingleFlight<String, String>()
         var executions = 0

@@ -1,9 +1,9 @@
 package com.lifemash.coroutines
 
-import platform.Foundation.NSLock
+import platform.Foundation.NSRecursiveLock
 
 internal actual class InternalLock actual constructor() {
-    private val lock = NSLock()
+    private val lock = NSRecursiveLock()
 
     actual fun <T> withLock(action: () -> T): T {
         lock.lock()
