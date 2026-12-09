@@ -8,7 +8,21 @@ concurrency:
   group: publish-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  verify-ios:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run iOS simulator tests
+        run: ./gradlew --no-daemon iosSimulatorArm64Test
   publish:
+    needs: verify-ios
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
