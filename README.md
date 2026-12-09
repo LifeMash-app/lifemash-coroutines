@@ -123,7 +123,7 @@ val heartbeat = tickerFlow(interval = 30.seconds, initialDelay = 5.seconds)
 GitHub Packages에서 받으며, 읽기 자격은 저장소 파일에 적지 않습니다.
 
 ```kotlin
-implementation("com.lifemash:lifemash-coroutines:0.3.0")
+implementation("com.lifemash:lifemash-coroutines:0.4.0")
 ```
 
 KMP 모듈은 commonMain에 같은 좌표를 추가하면 jvm, iosArm64, iosSimulatorArm64 변형을 자동으로 고릅니다. JVM 전용 프로젝트도 같은 좌표를 그대로 씁니다.
@@ -167,7 +167,7 @@ JDK 21에서 `./gradlew check assemble`을 실행합니다. 대상은 jvm, iosAr
 
 1. `gradle.properties`의 버전과 [변경 기록](CHANGELOG.md)을 갱신합니다
 2. `./gradlew clean check assemble publishToMavenLocal`로 검증합니다
-3. main에 반영한 커밋에 `v0.3.0`처럼 프로젝트 버전과 같은 태그를 게시합니다
+3. main에 반영한 커밋에 `v0.4.0`처럼 프로젝트 버전과 같은 태그를 게시합니다
 4. Publish workflow가 `verify-ios`와 JVM 검증을 실행한 뒤 같은 저장소의 `GITHUB_TOKEN`으로 루트, jvm, iosArm64, iosSimulatorArm64 변형을 모두 GitHub Packages에 게시합니다
 5. 배포 버전을 실제 소비 프로젝트에서 내려받아 빌드합니다
 
