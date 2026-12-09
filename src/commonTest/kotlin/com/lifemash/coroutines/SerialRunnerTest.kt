@@ -7,6 +7,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -317,5 +318,124 @@ class SerialRunnerTest {
         assertEquals(100L, firstTime)
         assertFalse(secondDoneAt100)
         assertEquals(200L, secondTime)
+    }
+
+    @Test
+    fun `run이 실행 중이거나 종료된 뒤 다시 호출하면 IllegalStateException을 던진다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+
+        // 실행
+        val loop = launch { runner.run { it } }
+        runCurrent()
+        val duplicateError = assertFailsWith<IllegalStateException> {
+            runner.run { it }
+        }
+        loop.cancelAndJoin()
+        val restartError = assertFailsWith<IllegalStateException> {
+            runner.run { it }
+        }
+
+        // 검증
+        assertTrue(duplicateError.message?.contains("동시에") == true)
+        assertTrue(restartError.message?.contains("종료") == true)
+    }
+
+    @Test
+    fun `handler에서 치명적 Error가 발생하면 삼키지 않고 대기 명령을 취소한 뒤 전파한다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+        var droppedCalled = false
+        var queuedCancelled = false
+        var caughtError: AssertionError? = null
+
+        // 실행
+        val loop = launch {
+            try {
+                runner.run(onDroppedError = { droppedCalled = true }) { command ->
+                    if (command == "fatal") throw AssertionError("치명 오류")
+                    "ok:$command"
+                }
+            } catch (error: AssertionError) {
+                caughtError = error
+            }
+        }
+        runner.trySend("fatal")
+        val queued = launch {
+            try {
+                runner.submit("after-fatal")
+            } catch (cancelled: CancellationException) {
+                queuedCancelled = true
+                throw cancelled
+            }
+        }
+        runCurrent()
+        loop.join()
+        queued.join()
+
+        // 검증
+        assertEquals("치명 오류", caughtError?.message)
+        assertFalse(droppedCalled)
+        assertTrue(queuedCancelled)
+        assertFalse(runner.trySend("closed"))
+    }
+
+    @Test
+    fun `이미 취소된 호출자가 submit하면 명령을 넣지 않고 즉시 취소 예외를 던진다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+        val handled = mutableListOf<String>()
+        var caughtCancellation = false
+
+        // 실행
+        val loop = launch {
+            runner.run { command ->
+                handled += command
+                "ok:$command"
+            }
+        }
+        val cancelledCaller = launch {
+            cancel()
+            try {
+                runner.submit("should-not-enqueue")
+            } catch (cancelled: CancellationException) {
+                caughtCancellation = true
+                throw cancelled
+            }
+        }
+        runCurrent()
+        cancelledCaller.join()
+        val liveResult = runner.submit("live")
+        loop.cancelAndJoin()
+
+        // 검증
+        assertTrue(caughtCancellation)
+        assertEquals(listOf("live"), handled)
+        assertEquals("ok:live", liveResult)
+    }
+
+    @Test
+    fun `run이 취소된 상태에서는 버퍼에 쌓인 동기 명령을 더 처리하지 않고 즉시 종료한다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, Unit>()
+        val handled = mutableListOf<String>()
+        runner.trySend("first")
+        runner.trySend("second")
+        runner.trySend("third")
+
+        // 실행
+        val loop = launch {
+            runner.run { command ->
+                handled += command
+                if (command == "first") {
+                    cancel()
+                }
+            }
+        }
+        loop.join()
+
+        // 검증
+        assertEquals(listOf("first"), handled)
+        assertFalse(runner.trySend("after-cancel"))
     }
 }

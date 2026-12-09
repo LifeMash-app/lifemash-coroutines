@@ -1,119 +1,128 @@
 package com.lifemash.coroutines
 
-import kotlinx.coroutines.CompletableJob
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlin.coroutines.ContinuationInterceptor
-import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.isActive
 
 /**
  * 같은 키로 동시에 들어온 요청을 하나의 진행 중 실행으로 합류시킵니다.
  *
+ * 별도의 내부 `CoroutineScope`나 `SupervisorJob`을 만들지 않고 최초 진입 호출자의 코루틴에서
+ * [block]을 직접 실행해 구조적 동시성과 호출자 컨텍스트를 유지합니다.
  * 서로 다른 키의 요청은 독립적으로 동시에 실행됩니다.
- * 실행을 시작한 호출자의 [ContinuationInterceptor]를 작업 코루틴에 유지하므로
- * `runTest` 가상 시간 스케줄러와 함께 동작합니다.
  *
- * 대기자 중 일부가 취소되어도 남은 대기자가 있으면 공유 실행은 계속 진행됩니다.
- * 마지막 대기자까지 모두 취소되면 공유 실행도 취소되고 해당 키 슬롯이 비워집니다.
- * 실행이 예외로 실패하면 해당 키 슬롯을 비우고 대기 중인 모든 호출자에게 예외를 전달합니다.
+ * 실행을 주도하던 호출자(리더)가 취소되면 리더의 정리(`finally`)가 끝난 뒤 대기 중인 다른 호출자가
+ * 새 리더로 실행을 이어받습니다.
+ * 대기자만 취소되면 리더의 실행은 그대로 유지됩니다.
+ * 리더가 살아 있는 상태에서 [block] 내부가 [CancellationException](예: `withTimeout`)이나 일반 예외로
+ * 실패하면 해당 키 슬롯을 비우고 대기 중인 모든 호출자에게 예외를 전달합니다.
+ *
+ * 리더 취소와 무관하게 단일 요청을 유지해야 하는 장기 세션 작업은 별도의 수명 소유 경계를 사용합니다.
  */
 public class KeyedSingleFlight<K : Any, V> {
     private val lock = InternalLock()
-    private val flights = mutableMapOf<K, Flight<V>>()
+    private val flights = mutableMapOf<K, Slot<V>>()
 
     /**
      * [key]에 대해 진행 중인 실행이 있으면 그 결과에 합류하고,
-     * 없으면 [block]을 시작해 결과를 반환합니다.
+     * 없으면 현재 코루틴에서 [block]을 실행해 결과를 반환합니다.
      */
     public suspend fun joinOrRun(
         key: K,
         block: suspend () -> V,
     ): V {
-        currentCoroutineContext().ensureActive()
-        val interceptor = currentCoroutineContext()[ContinuationInterceptor]
-        val flight = lock.withLock {
-            val existing = flights[key]
-            if (existing != null) {
-                existing.waiters += 1
-                existing
-            } else {
-                val created = createFlight(key, interceptor, block)
-                created.waiters = 1
-                flights[key] = created
-                created
-            }
-        }
-
-        try {
-            return flight.deferred.await()
-        } finally {
-            var jobToCancel: CompletableJob? = null
-            lock.withLock {
-                flight.waiters -= 1
-                if (flight.waiters == 0 && !flight.finished) {
-                    if (flights[key] === flight) {
-                        flights.remove(key)
-                    }
-                    jobToCancel = flight.workerJob
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            var isLeader = false
+            val slot = lock.withLock {
+                val existing = flights[key]
+                if (existing != null) {
+                    existing
+                } else {
+                    isLeader = true
+                    Slot<V>().also { flights[key] = it }
                 }
             }
-            jobToCancel?.cancel()
-        }
-    }
 
-    private fun createFlight(
-        key: K,
-        interceptor: ContinuationInterceptor?,
-        block: suspend () -> V,
-    ): Flight<V> {
-        val workerJob = SupervisorJob()
-        val workerContext: CoroutineContext = if (interceptor != null) {
-            workerJob + interceptor
-        } else {
-            workerJob
-        }
-        lateinit var flight: Flight<V>
-        val deferred = CoroutineScope(workerContext).async(start = CoroutineStart.LAZY) {
+            if (isLeader) {
+                return runAsLeader(key, slot, block)
+            }
+
             try {
-                block()
-            } finally {
-                lock.withLock {
-                    flight.finished = true
-                    if (flights[key] === flight) {
-                        flights.remove(key)
-                    }
-                }
+                return slot.deferred.await()
+            } catch (cancelled: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                val shouldRetry = lock.withLock { slot.leaderCancelled }
+                if (!shouldRetry) throw cancelled
+                slot.cleanupDone.await()
             }
         }
-        workerJob.complete()
-        flight = Flight(workerJob = workerJob, deferred = deferred)
-        return flight
     }
 
-    private class Flight<V>(
-        val workerJob: CompletableJob,
-        val deferred: Deferred<V>,
-        var waiters: Int = 0,
-        var finished: Boolean = false,
-    )
+    private suspend fun runAsLeader(
+        key: K,
+        slot: Slot<V>,
+        block: suspend () -> V,
+    ): V {
+        try {
+            val value = block()
+            lock.withLock {
+                if (flights[key] === slot) {
+                    flights.remove(key)
+                }
+            }
+            slot.deferred.complete(value)
+            slot.cleanupDone.complete(Unit)
+            return value
+        } catch (cancelled: CancellationException) {
+            val leaderCancelled = !currentCoroutineContext().isActive
+            lock.withLock {
+                if (leaderCancelled) {
+                    slot.leaderCancelled = true
+                }
+                if (flights[key] === slot) {
+                    flights.remove(key)
+                }
+            }
+            if (leaderCancelled) {
+                slot.deferred.cancel(cancelled)
+            } else {
+                slot.deferred.completeExceptionally(cancelled)
+            }
+            slot.cleanupDone.complete(Unit)
+            throw cancelled
+        } catch (error: Throwable) {
+            lock.withLock {
+                if (flights[key] === slot) {
+                    flights.remove(key)
+                }
+            }
+            slot.deferred.completeExceptionally(error)
+            slot.cleanupDone.complete(Unit)
+            throw error
+        }
+    }
+
+    private class Slot<V> {
+        val deferred: CompletableDeferred<V> = CompletableDeferred()
+        val cleanupDone: CompletableDeferred<Unit> = CompletableDeferred()
+        var leaderCancelled: Boolean = false
+    }
 }
 
 /**
  * 키 구분 없이 동시에 들어온 요청을 하나의 진행 중 실행으로 합류시킵니다.
  *
- * 내부적으로 [KeyedSingleFlight]에 위임하며, 취소와 예외 전파, 슬롯 정리 규칙이 같습니다.
+ * 내부적으로 [KeyedSingleFlight]에 위임하며, 구조적 동시성, 리더 승계, 예외 전파와 슬롯 정리 규칙이 같습니다.
  */
 public class SingleFlight<V> {
     private val keyed = KeyedSingleFlight<Unit, V>()
 
     /**
      * 진행 중인 실행이 있으면 그 결과에 합류하고,
-     * 없으면 [block]을 시작해 결과를 반환합니다.
+     * 없으면 현재 코루틴에서 [block]을 실행해 결과를 반환합니다.
      */
     public suspend fun joinOrRun(block: suspend () -> V): V =
         keyed.joinOrRun(Unit, block)

@@ -159,12 +159,12 @@ class RetryWithBackoffTest {
     }
 
     @Test
-    fun `CancellationException과 TimeoutCancellationException은 재시도하지 않고 shouldRetry도 호출하지 않는다`() = runTest {
+    fun `기본 shouldRetry는 CancellationException과 TimeoutCancellationException과 Error를 재시도하지 않는다`() = runTest {
         // 준비
         var plainCancelAttempts = 0
-        var plainShouldRetryCalls = 0
         var timeoutAttempts = 0
-        var timeoutShouldRetryCalls = 0
+        var errorAttempts = 0
+        var errorShouldRetryCalls = 0
 
         val cancelSource = flow<Int> {
             plainCancelAttempts += 1
@@ -172,10 +172,6 @@ class RetryWithBackoffTest {
         }.retryWithBackoff(
             maxAttempts = 3,
             initialDelay = 100.milliseconds,
-            shouldRetry = {
-                plainShouldRetryCalls += 1
-                true
-            },
         )
 
         val timeoutSource = flow<Int> {
@@ -187,8 +183,16 @@ class RetryWithBackoffTest {
         }.retryWithBackoff(
             maxAttempts = 3,
             initialDelay = 100.milliseconds,
+        )
+
+        val fatalSource = flow<Int> {
+            errorAttempts += 1
+            throw AssertionError("치명 오류")
+        }.retryWithBackoff(
+            maxAttempts = 3,
+            initialDelay = 100.milliseconds,
             shouldRetry = {
-                timeoutShouldRetryCalls += 1
+                errorShouldRetryCalls += 1
                 true
             },
         )
@@ -200,13 +204,73 @@ class RetryWithBackoffTest {
         assertFailsWith<TimeoutCancellationException> {
             timeoutSource.collect()
         }
+        val fatalThrown = assertFailsWith<AssertionError> {
+            fatalSource.collect()
+        }
 
         // 검증
         assertEquals("상위 취소", cancelThrown.message)
+        assertEquals("치명 오류", fatalThrown.message)
         assertEquals(1, plainCancelAttempts)
-        assertEquals(0, plainShouldRetryCalls)
         assertEquals(1, timeoutAttempts)
-        assertEquals(0, timeoutShouldRetryCalls)
+        assertEquals(1, errorAttempts)
+        assertEquals(0, errorShouldRetryCalls)
+    }
+
+    @Test
+    fun `수집자가 활성일 때 shouldRetry로 업스트림 TimeoutCancellationException을 명시적으로 재시도할 수 있다`() = runTest {
+        // 준비
+        var attempts = 0
+        val source = flow {
+            attempts += 1
+            if (attempts == 1) {
+                withTimeout(50.milliseconds) {
+                    delay(1.seconds)
+                    emit("never")
+                }
+            }
+            emit("recovered")
+        }.retryWithBackoff(
+            maxAttempts = 2,
+            initialDelay = 100.milliseconds,
+            shouldRetry = { it is TimeoutCancellationException },
+        )
+
+        // 실행
+        val result = source.single()
+
+        // 검증
+        assertEquals("recovered", result)
+        assertEquals(2, attempts)
+        assertEquals(150L, currentTime)
+    }
+
+    @Test
+    fun `타임아웃이 아닌 CancellationException은 커스텀 shouldRetry를 부르지 않고 즉시 전파한다`() = runTest {
+        // 준비
+        var attempts = 0
+        var shouldRetryCalls = 0
+        val source = flow<Int> {
+            attempts += 1
+            throw CancellationException("내부 취소")
+        }.retryWithBackoff(
+            maxAttempts = 3,
+            initialDelay = 100.milliseconds,
+            shouldRetry = {
+                shouldRetryCalls += 1
+                true
+            },
+        )
+
+        // 실행
+        val thrown = assertFailsWith<CancellationException> {
+            source.collect()
+        }
+
+        // 검증
+        assertEquals("내부 취소", thrown.message)
+        assertEquals(1, attempts)
+        assertEquals(0, shouldRetryCalls)
     }
 
     @Test
