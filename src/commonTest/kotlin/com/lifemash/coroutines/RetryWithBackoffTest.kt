@@ -246,6 +246,34 @@ class RetryWithBackoffTest {
     }
 
     @Test
+    fun `타임아웃이 아닌 CancellationException은 커스텀 shouldRetry를 부르지 않고 즉시 전파한다`() = runTest {
+        // 준비
+        var attempts = 0
+        var shouldRetryCalls = 0
+        val source = flow<Int> {
+            attempts += 1
+            throw CancellationException("내부 취소")
+        }.retryWithBackoff(
+            maxAttempts = 3,
+            initialDelay = 100.milliseconds,
+            shouldRetry = {
+                shouldRetryCalls += 1
+                true
+            },
+        )
+
+        // 실행
+        val thrown = assertFailsWith<CancellationException> {
+            source.collect()
+        }
+
+        // 검증
+        assertEquals("내부 취소", thrown.message)
+        assertEquals(1, attempts)
+        assertEquals(0, shouldRetryCalls)
+    }
+
+    @Test
     fun `백오프 지연 중에 소비자를 취소하면 즉시 중단되고 추가 재시도를 하지 않는다`() = runTest {
         // 준비
         var attempts = 0

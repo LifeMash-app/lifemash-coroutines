@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 
 /**
@@ -28,6 +29,7 @@ public class SerialRunner<C, R> {
      * [run]이 이미 종료되어 채널이 닫혀 있으면 취소 예외를 던집니다.
      */
     public suspend fun submit(command: C): R {
+        currentCoroutineContext().ensureActive()
         val result = CompletableDeferred<R>()
         channel.send(Entry(command = command, result = result))
         return try {
@@ -83,6 +85,7 @@ public class SerialRunner<C, R> {
         }
         try {
             while (true) {
+                currentCoroutineContext().ensureActive()
                 val entry = channel.receive()
                 val result = entry.result
                 if (result != null && result.isCancelled) continue

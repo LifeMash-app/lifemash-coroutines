@@ -1,6 +1,7 @@
 package com.lifemash.coroutines
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,7 @@ public fun <T> Flow<T>.retryWithBackoff(
 
     return retryWhen { cause, attempt ->
         if (!currentCoroutineContext().isActive) return@retryWhen false
+        if (cause is CancellationException && cause !is TimeoutCancellationException) return@retryWhen false
         if (cause is Error) return@retryWhen false
         if (attempt >= maxAttempts.toLong()) return@retryWhen false
         if (!shouldRetry(cause)) return@retryWhen false

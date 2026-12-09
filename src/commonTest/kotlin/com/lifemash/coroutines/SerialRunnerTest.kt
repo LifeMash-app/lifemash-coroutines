@@ -7,6 +7,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -377,5 +378,64 @@ class SerialRunnerTest {
         assertFalse(droppedCalled)
         assertTrue(queuedCancelled)
         assertFalse(runner.trySend("closed"))
+    }
+
+    @Test
+    fun `이미 취소된 호출자가 submit하면 명령을 넣지 않고 즉시 취소 예외를 던진다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, String>()
+        val handled = mutableListOf<String>()
+        var caughtCancellation = false
+
+        // 실행
+        val loop = launch {
+            runner.run { command ->
+                handled += command
+                "ok:$command"
+            }
+        }
+        val cancelledCaller = launch {
+            cancel()
+            try {
+                runner.submit("should-not-enqueue")
+            } catch (cancelled: CancellationException) {
+                caughtCancellation = true
+                throw cancelled
+            }
+        }
+        runCurrent()
+        cancelledCaller.join()
+        val liveResult = runner.submit("live")
+        loop.cancelAndJoin()
+
+        // 검증
+        assertTrue(caughtCancellation)
+        assertEquals(listOf("live"), handled)
+        assertEquals("ok:live", liveResult)
+    }
+
+    @Test
+    fun `run이 취소된 상태에서는 버퍼에 쌓인 동기 명령을 더 처리하지 않고 즉시 종료한다`() = runTest {
+        // 준비
+        val runner = SerialRunner<String, Unit>()
+        val handled = mutableListOf<String>()
+        runner.trySend("first")
+        runner.trySend("second")
+        runner.trySend("third")
+
+        // 실행
+        val loop = launch {
+            runner.run { command ->
+                handled += command
+                if (command == "first") {
+                    cancel()
+                }
+            }
+        }
+        loop.join()
+
+        // 검증
+        assertEquals(listOf("first"), handled)
+        assertFalse(runner.trySend("after-cancel"))
     }
 }
