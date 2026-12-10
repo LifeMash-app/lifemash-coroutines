@@ -36,6 +36,7 @@
 | 작업 상황 | 관련 원칙 | 읽을 문서 |
 | --- | --- | --- |
 | 상태 소유권, 비동기 흐름, 코루틴 수명, 실행 경계를 설계하거나 수정할 때 | P-01, P-02, P-03 | [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/effective-coroutines-flow.md) |
+| Kotlin 함수 길이, 반환 타입, detekt 설정을 점검하거나 정적 검사 위반을 고칠 때 | P-04, P-05 | [Canon Kotlin 정적 분석 기준](../canon/guides/kotlin/static-analysis.md) |
 <!-- principles:end -->
 
 <!-- conventions:start -->
@@ -47,7 +48,7 @@
 
 ### [이름 규칙](../canon/conventions/rules/naming.md)
 
-- **N-01** 함수와 변수는 lowerCamelCase, 타입은 UpperCamelCase, 상수는 UPPER_SNAKE_CASE로 씁니다. (검사: detekt, 리뷰)
+- **N-01** 함수와 변수는 lowerCamelCase, 타입은 UpperCamelCase, 상수는 UPPER_SNAKE_CASE로 씁니다. (검사: linter, 리뷰)
 - **N-02** 도메인 개념은 [코드 용어 사전](../planning/docs/terms.md)에 등록한 단어로 씁니다.
 - **N-03** 사전에 없는 개념은 사전에 먼저 등록한 뒤 코드에 씁니다.
 - **N-04** 타입 이름은 분류 단어를 앞에 둡니다.
@@ -56,7 +57,7 @@
 - **N-07** 하는 일을 말하지 않는 이름(`Utils`, `Manager` 등)을 쓰지 않습니다.
 - **N-08** 함수 이름은 하는 일을 말하는 동사구로 씁니다.
 - **N-09** 같은 모듈에 이름이 같고 하는 일이 다른 함수를 두지 않습니다.
-- **N-10** 같은 일은 Kotlin, Swift, TypeScript에서 같은 동사로 씁니다.
+- **N-10** 같은 일은 서버, 모바일, 웹 등 모든 플랫폼에서 같은 동사로 씁니다.
 - **N-11** 변수와 매개변수 이름은 타입이 가리키는 대상과 그 소유자를 말합니다.
 - **N-12** 시각과 버전은 `updatedAt`, `revision`처럼 이름으로 구분합니다.
 
@@ -81,8 +82,9 @@
 
 ### [포맷과 정적 검사](../canon/conventions/rules/static-analysis.md)
 
-- **S-01** 포맷은 EditorConfig와 formatter가 정하고 리뷰에서 다투지 않습니다. (검사: ktlint, SwiftLint)
+- **S-01** 포맷은 EditorConfig와 formatter가 정하고 리뷰에서 다투지 않습니다. (검사: formatter)
 - **S-02** 검사 설정에서 기본값과 다르게 둔 규칙에는 이유를 한 줄 주석으로 남깁니다.
+- **S-07** baseline에는 규칙을 켜거나 기준을 바꿀 때 있던 위반만 기록합니다.
 
 ### [버전과 변경 기록](../canon/conventions/rules/versioning.md)
 
