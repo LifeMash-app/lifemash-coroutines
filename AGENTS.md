@@ -35,8 +35,8 @@
 
 | 작업 상황 | 관련 원칙 | 읽을 문서 |
 | --- | --- | --- |
-| 상태 소유권, 비동기 흐름, 코루틴 수명, 실행 경계를 설계하거나 수정할 때 | P-01, P-02, P-03 | [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/effective-coroutines-flow.md) |
-| Kotlin 함수 길이, 반환 타입, detekt 설정을 점검하거나 정적 검사 위반을 고칠 때 | P-04, P-05 | [Canon Kotlin 정적 분석 기준](../canon/guides/kotlin/static-analysis.md) |
+| 상태 소유권, 비동기 흐름, 코루틴 수명, 실행 경계를 설계하거나 수정할 때 | P-01, P-02, P-03 | [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/000-effective-coroutines-flow.md) |
+| Kotlin 함수 길이, 반환 타입, detekt 설정을 점검하거나 정적 검사 위반을 고칠 때 | P-04, P-05 | [Canon Kotlin 정적 분석 기준](../canon/guides/kotlin/100-static-analysis.md) |
 <!-- principles:end -->
 
 <!-- conventions:start -->
