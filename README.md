@@ -175,7 +175,7 @@ JDK 21에서 `./gradlew check assemble`을 실행합니다. 대상은 jvm, iosAr
 
 ## 참고
 
-- [이펙티브 코루틴 플로우](docs/effective-coroutines-flow.md)
+- [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/effective-coroutines-flow.md)
 - [flatMapLatest](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/flat-map-latest.html)
 - [buffer와 연산자 결합](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/buffer.html)
 - [GitHub Gradle 레지스트리](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)
