@@ -9,7 +9,7 @@
 
 - **Android와 제품 모델 의존성을 더하지 않음**<br>이 저장소는 Kotlin Multiplatform(JVM, iOS) 코루틴 공통 라이브러리입니다
 - **공개 API는 동작과 취소, 버퍼 경계를 문서화하고 그 동작을 코루틴 테스트로 검증함**
-- **코루틴과 Flow 설계 기준은 [이펙티브 코루틴 플로우](docs/effective-coroutines-flow.md)를 따름**<br>수명과 취소는 스코프와 연산자 구조로 표현하고, `ensureActive()`는 중단점 없는 루프, 외부 I/O 경계의 취소 복원, 외부 취소 구분에만 제한적으로 씁니다
+- **코루틴과 Flow 설계 기준은 [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/000-effective-coroutines-flow.md)를 따름**<br>수명과 취소는 스코프와 연산자 구조로 표현하고, `ensureActive()`는 중단점 없는 루프, 외부 I/O 경계의 취소 복원, 외부 취소 구분에만 제한적으로 씁니다
 - **주석과 문서화 주석은 한국어 합니다체로 씀**
 - **JDK 21에서 `./gradlew check assemble`을 실행함**<br>소스는 commonMain에 두고 JVM 전용 API를 쓰지 않으며, 바이트코드 대상은 JVM 17입니다
 - **Kotlin이나 kotlinx.coroutines 버전을 바꾸면 소비 프로젝트 호환성을 검증함**
@@ -19,10 +19,10 @@
 - **커밋과 PR에는 바뀐 동작, 이유, 검증만 씀**<br>내부 작업 번호, 환경과 세션 정보, `Co-Authored-By`는 넣지 않습니다
 
 <!-- principles:start -->
-<!-- planning/tools/conventions/sync_agents.py가 planning/docs/principles와 routing.json에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
+<!-- sync_agents.py가 principles와 routing.json에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
 ## 공통 설계 원칙
 
-- 원칙의 원본과 적용 기준은 [LifeMash 공통 설계 원칙](../planning/docs/principles/README.md)에 있고, 4계층 문서 구조와 전체 목록은 [LifeMash 개발 문서 아키텍처](../planning/docs/README.md)에 있습니다.
+- 원칙의 원본과 적용 기준은 [Canon 공통 설계 원칙](../canon/principles/README.md)에 있고, 3계층 문서 구조와 전체 목록은 [Canon 문서 아키텍처](../canon/README.md)에 있습니다.
 
 - **P-01** 같은 상태를 두 곳에 복사해 수동 동기화하지 않고 하나의 원본 상태에서 화면과 파생 값을 계산합니다.
 - **P-02** 수명, 취소, 정리, 타이밍을 수동 플래그나 임의 지연 대신 스코프와 연산자 같은 구조로 표현합니다.
@@ -35,20 +35,21 @@
 
 | 작업 상황 | 관련 원칙 | 읽을 문서 |
 | --- | --- | --- |
-| 상태 소유권, 비동기 흐름, 코루틴 수명, 실행 경계를 설계하거나 수정할 때 | P-01, P-02, P-03 | [이펙티브 코루틴 플로우](docs/effective-coroutines-flow.md) |
+| 상태 소유권, 비동기 흐름, 코루틴 수명, 실행 경계를 설계하거나 수정할 때 | P-01, P-02, P-03 | [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/000-effective-coroutines-flow.md) |
+| Kotlin 함수 길이, 반환 타입, detekt 설정을 점검하거나 정적 검사 위반을 고칠 때 | P-04, P-05 | [Canon Kotlin 정적 분석 기준](../canon/guides/kotlin/100-static-analysis.md) |
 <!-- principles:end -->
 
 <!-- conventions:start -->
-<!-- planning/tools/conventions/sync_agents.py가 planning/docs/conventions/rules에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
+<!-- sync_agents.py가 conventions/rules에서 만듭니다. 이 구간을 직접 고치지 않습니다. -->
 ## 개발 컨벤션
 
-- 저장소 문서, PR 본문, 이슈, 노션, 커밋 설명을 쓸 때 [PAWG `pawg-mode`](../lifemash-pawg/skills/pawg-mode/SKILL.md)를 따릅니다.
-- 규칙의 원본, 근거, 절차는 [LifeMash 개발 컨벤션](../planning/docs/conventions/README.md)에 있고, 리뷰에서는 규칙을 ID로 가리킵니다.
+- 저장소 문서, PR 본문, 이슈, 커밋 설명을 쓸 때 [PAWG `pawg-mode`](../lifemash-pawg/skills/pawg-mode/SKILL.md)를 따릅니다.
+- 규칙의 원본과 절차는 [Canon 개발 컨벤션](../canon/conventions/README.md)에 있고, 리뷰에서는 규칙을 ID로 가리킵니다.
 
-### [이름 규칙](../planning/docs/conventions/rules/naming.md)
+### [이름 규칙](../canon/conventions/rules/naming.md)
 
-- **N-01** 함수와 변수는 lowerCamelCase, 타입은 UpperCamelCase, 상수는 UPPER_SNAKE_CASE로 씁니다. (검사: detekt, 리뷰)
-- **N-02** 도메인 개념은 [코드 용어 사전](../planning/docs/conventions/rules/terms.md)에 등록한 단어로 씁니다.
+- **N-01** 함수와 변수는 lowerCamelCase, 타입은 UpperCamelCase, 상수는 UPPER_SNAKE_CASE로 씁니다. (검사: linter, 리뷰)
+- **N-02** 도메인 개념은 [코드 용어 사전](../planning/docs/terms.md)에 등록한 단어로 씁니다.
 - **N-03** 사전에 없는 개념은 사전에 먼저 등록한 뒤 코드에 씁니다.
 - **N-04** 타입 이름은 분류 단어를 앞에 둡니다.
 - **N-05** 한 폴더의 타입은 같은 분류 단어 하나로 시작합니다.
@@ -56,11 +57,11 @@
 - **N-07** 하는 일을 말하지 않는 이름(`Utils`, `Manager` 등)을 쓰지 않습니다.
 - **N-08** 함수 이름은 하는 일을 말하는 동사구로 씁니다.
 - **N-09** 같은 모듈에 이름이 같고 하는 일이 다른 함수를 두지 않습니다.
-- **N-10** 같은 일은 Kotlin, Swift, TypeScript에서 같은 동사로 씁니다.
+- **N-10** 같은 일은 서버, 모바일, 웹 등 모든 플랫폼에서 같은 동사로 씁니다.
 - **N-11** 변수와 매개변수 이름은 타입이 가리키는 대상과 그 소유자를 말합니다.
 - **N-12** 시각과 버전은 `updatedAt`, `revision`처럼 이름으로 구분합니다.
 
-### [테스트 작성](../planning/docs/conventions/rules/testing.md)
+### [테스트 작성](../canon/conventions/rules/testing.md)
 
 - **T-01** 구현을 그대로 복제하지 않고 바뀌면 안 되는 결과를 검증합니다.
 - **T-02** 테스트 이름은 검증하는 동작을 한글 문장으로 씁니다.
@@ -68,16 +69,7 @@
 - **T-04** 본문은 준비, 실행, 검증 단계로 나누고 단계마다 한 줄 주석을 둡니다.
 - **T-05** 중간 값에 이름을 붙이고 단언문 안에서 계산하지 않습니다.
 
-### [결정 기록](../planning/docs/conventions/rules/decision-records.md)
-
-- **D-01** 아키텍처 규칙, 공개 계약, 모듈 구성을 바꾸는 PR은 결정 파일을 더하거나 고칩니다.
-- **D-02** 저장소의 결정 기록에는 구현 결정만 둡니다.
-- **D-03** 결정 파일 이름은 `ADR-<네 자리 순번>-<영문 대문자 이름>.md`입니다.
-- **D-04** 본문은 결정, 근거, 기각한 대안, 남은 위험 순서로 씁니다.
-- **D-05** 결정이 바뀌거나 없어져도 파일을 지우지 않습니다.
-- **D-06** 다른 사람의 환경에서 의미가 없는 값과 진행 상황은 적지 않습니다.
-
-### [문서 문체](../planning/docs/conventions/rules/writing.md)
+### [문서 문체](../canon/conventions/rules/writing.md)
 
 - **W-01** 비유, 의인화, 질문형 제목 대신 실제 동작과 값을 씁니다.
 - **W-02** 한 생각은 연결 어미로 이어 한 문장에 쓰고, 생각이 바뀌는 곳에서 문장을 나눕니다.
@@ -88,12 +80,13 @@
 - **W-07** 저장소 문서와 이슈에는 형광펜을 쓰지 않습니다.
 - **W-08** 한 낱말은 한 개념에만 쓰고, 널리 쓰는 외래어와 코드 이름은 그대로 씁니다.
 
-### [포맷과 정적 검사](../planning/docs/conventions/rules/static-analysis.md)
+### [포맷과 정적 검사](../canon/conventions/rules/static-analysis.md)
 
-- **S-01** 포맷은 EditorConfig와 formatter가 정하고 리뷰에서 다투지 않습니다. (검사: ktlint, SwiftLint)
+- **S-01** 포맷은 EditorConfig와 formatter가 정하고 리뷰에서 다투지 않습니다. (검사: formatter)
 - **S-02** 검사 설정에서 기본값과 다르게 둔 규칙에는 이유를 한 줄 주석으로 남깁니다.
+- **S-07** baseline에는 규칙을 켜거나 기준을 바꿀 때 있던 위반만 기록합니다.
 
-### [버전과 변경 기록](../planning/docs/conventions/rules/versioning.md)
+### [버전과 변경 기록](../canon/conventions/rules/versioning.md)
 
 - **V-01** 버전은 시맨틱 버전입니다.
 - **V-02** 게시한 버전과 `v<버전>` 태그는 옮기거나 덮어쓰지 않습니다.
