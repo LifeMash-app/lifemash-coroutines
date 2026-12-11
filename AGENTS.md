@@ -9,7 +9,7 @@
 
 - **Android와 제품 모델 의존성을 더하지 않음**<br>이 저장소는 Kotlin Multiplatform(JVM, iOS) 코루틴 공통 라이브러리입니다
 - **공개 API는 동작과 취소, 버퍼 경계를 문서화하고 그 동작을 코루틴 테스트로 검증함**
-- **코루틴과 Flow 설계 기준은 [이펙티브 코루틴 플로우](docs/effective-coroutines-flow.md)를 따름**<br>수명과 취소는 스코프와 연산자 구조로 표현하고, `ensureActive()`는 중단점 없는 루프, 외부 I/O 경계의 취소 복원, 외부 취소 구분에만 제한적으로 씁니다
+- **코루틴과 Flow 설계 기준은 [Canon 이펙티브 코루틴 플로우](../canon/guides/kotlin/000-effective-coroutines-flow.md)를 따름**<br>수명과 취소는 스코프와 연산자 구조로 표현하고, `ensureActive()`는 중단점 없는 루프, 외부 I/O 경계의 취소 복원, 외부 취소 구분에만 제한적으로 씁니다
 - **주석과 문서화 주석은 한국어 합니다체로 씀**
 - **JDK 21에서 `./gradlew check assemble`을 실행함**<br>소스는 commonMain에 두고 JVM 전용 API를 쓰지 않으며, 바이트코드 대상은 JVM 17입니다
 - **Kotlin이나 kotlinx.coroutines 버전을 바꾸면 소비 프로젝트 호환성을 검증함**
